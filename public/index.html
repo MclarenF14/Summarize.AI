@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AI Summarizer (local)</title>
+    <style>
+      :root {
+        font-family: system-ui, sans-serif;
+        line-height: 1.5;
+        color: #e8e8ea;
+        background: #0f1115;
+      }
+      body {
+        max-width: 42rem;
+        margin: 2rem auto;
+        padding: 0 1rem;
+      }
+      h1 {
+        font-size: 1.25rem;
+        font-weight: 600;
+      }
+      p.hint {
+        color: #9ca3af;
+        font-size: 0.875rem;
+      }
+      textarea {
+        width: 100%;
+        min-height: 12rem;
+        padding: 0.75rem;
+        border-radius: 8px;
+        border: 1px solid #2d3340;
+        background: #181c24;
+        color: inherit;
+        font: inherit;
+        resize: vertical;
+        box-sizing: border-box;
+      }
+      select,
+      button {
+        font: inherit;
+        padding: 0.5rem 0.75rem;
+        border-radius: 8px;
+        border: 1px solid #2d3340;
+        background: #252a35;
+        color: inherit;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .row {
+        display: flex;
+        gap: 0.75rem;
+        align-items: center;
+        flex-wrap: wrap;
+        margin: 0.75rem 0;
+      }
+      pre {
+        white-space: pre-wrap;
+        word-break: break-word;
+        padding: 1rem;
+        border-radius: 8px;
+        background: #181c24;
+        border: 1px solid #2d3340;
+        min-height: 4rem;
+      }
+      .err {
+        color: #f87171;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>AI summarizer</h1>
+    <p class="hint">
+      Uses <strong>Groq</strong> by default — set <code>GROQ_API_KEY</code> in
+      Vercel or <code>.env.local</code> for <code>vercel dev</code>. Use
+      <code>AI_PROVIDER</code> or the provider menu for OpenAI or Ollama.
+    </p>
+    <textarea
+      id="text"
+      placeholder="Paste text to summarize…"
+    ></textarea>
+    <div class="row">
+      <label>
+        Style
+        <select id="style">
+          <option value="brief">Brief</option>
+          <option value="bullets">Bullets</option>
+          <option value="executive">Executive</option>
+        </select>
+      </label>
+      <label>
+        Provider
+        <select id="provider" title="Overrides AI_PROVIDER for this request">
+          <option value="">Groq (default)</option>
+          <option value="openai">OpenAI</option>
+          <option value="ollama">Ollama</option>
+        </select>
+      </label>
+      <button type="button" id="go">Summarize</button>
+    </div>
+    <h2 style="font-size: 1rem; margin-top: 1.5rem">Summary</h2>
+    <pre id="out"></pre>
+    <script>
+      const text = document.getElementById("text");
+      const style = document.getElementById("style");
+      const provider = document.getElementById("provider");
+      const go = document.getElementById("go");
+      const out = document.getElementById("out");
+
+      go.addEventListener("click", async () => {
+        out.textContent = "";
+        out.classList.remove("err");
+        const t = text.value.trim();
+        if (!t) {
+          out.textContent = "Paste some text first.";
+          out.classList.add("err");
+          return;
+        }
+        go.disabled = true;
+        try {
+          const p = provider.value;
+          const payload = { text: t, style: style.value };
+          if (p) payload.provider = p;
+          const r = await fetch("/api/summarize", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          const j = await r.json();
+          if (!r.ok) {
+            out.textContent = j.error || r.statusText;
+            out.classList.add("err");
+            return;
+          }
+          const tag = [j.provider, j.model].filter(Boolean).join(" · ");
+          out.textContent = tag ? `[${tag}]\n\n${j.summary}` : j.summary;
+        } catch (e) {
+          out.textContent = String(e);
+          out.classList.add("err");
+        } finally {
+          go.disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>
